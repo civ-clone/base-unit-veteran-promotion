@@ -14,7 +14,11 @@ import Effect from '@civ-clone/core-rule/Effect';
 import High from '@civ-clone/core-rule/Priorities/High';
 import SingleUse from '@civ-clone/base-unit-trait-single-use/SingleUse';
 import Unit from '@civ-clone/core-unit/Unit';
-import UnitImprovement from '@civ-clone/core-unit-improvement/UnitImprovement';
+import {
+  grantPromotion,
+  hasPromotion,
+} from '@civ-clone/core-unit-promotion/promotions';
+import Promotion from '@civ-clone/core-unit-promotion/Promotion';
 import Veteran from '@civ-clone/base-unit-improvement-veteran/UnitImprovements/Veteran';
 import { instance as randomNumberGeneratorInstance } from '@civ-clone/core-random';
 import strength from '@civ-clone/core-unit/strength';
@@ -35,8 +39,8 @@ export type BattleStrengths = (
 export interface VeteranPromotionOptions {
   /** The `Defeated` rule's id. */
   id?: string;
-  /** The improvement a promoted unit gains, and that a unit already promoted has. `Veteran` by default. */
-  Improvement?: typeof UnitImprovement;
+  /** The promotion a promoted unit gains, and that a unit already promoted has. `Veteran` by default. */
+  Improvement?: typeof Promotion;
   /** Whether a unit can ever be promoted: by default, any but a single-use unit (`SingleUse`). */
   canPromote?: (unit: Unit) => boolean;
   /**
@@ -96,7 +100,9 @@ export const isBattle = (loser: Unit, winner: Unit, action?: Action) =>
 
 /**
  * A `Defeated` rule that may promote the winner of a battle, with the chance `PromotionChance` gives or, with no
- *  answer, `strengthChance`. A promoted unit gains `Improvement` and `Promoted` is processed. A destroyed winner, one
+ *  answer, `strengthChance`. A promoted unit is granted `Improvement` through core-unit-promotion's `grantPromotion`,
+ *  for the cause `battle`, so a `GrantPromotion` rule can grant something else or nothing; `Promoted` is processed
+ *  only when a promotion was granted. A destroyed winner, one
  *  already promoted, and one `canPromote` refuses are left as they are, and draw no number; nor does a chance of 0 or
  *  1.
  *
@@ -118,12 +124,7 @@ export const veteranPromotionRules = (
   }: VeteranPromotionOptions
 ): Defeated[] => {
   const promoted = (unit: Unit): boolean =>
-    unitImprovementRegistry
-      .getByUnit(unit)
-      .some(
-        (unitImprovement: UnitImprovement): boolean =>
-          unitImprovement instanceof Improvement
-      );
+    hasPromotion(unit, Improvement, { unitImprovementRegistry });
 
   return [
     new Defeated(
@@ -159,9 +160,14 @@ export const veteranPromotionRules = (
           return;
         }
 
-        unitImprovementRegistry.register(new Improvement(winner));
+        const granted = grantPromotion(winner, Improvement, 'battle', {
+          ruleRegistry,
+          unitImprovementRegistry,
+        });
 
-        ruleRegistry.process(Promoted, winner, loser, action);
+        if (granted instanceof Promotion) {
+          ruleRegistry.process(Promoted, winner, loser, action);
+        }
       })
     ),
   ];

@@ -3,7 +3,7 @@ import { UnitImprovementRegistry } from '@civ-clone/core-unit-improvement/UnitIm
 import Action from '@civ-clone/core-unit/Action';
 import Defeated from '@civ-clone/core-unit/Rules/Defeated';
 import Unit from '@civ-clone/core-unit/Unit';
-import UnitImprovement from '@civ-clone/core-unit-improvement/UnitImprovement';
+import Promotion from '@civ-clone/core-unit-promotion/Promotion';
 export interface VeteranPromotionDependencies {
   ruleRegistry?: RuleRegistry;
   unitImprovementRegistry?: UnitImprovementRegistry;
@@ -18,8 +18,8 @@ export type BattleStrengths = (
 export interface VeteranPromotionOptions {
   /** The `Defeated` rule's id. */
   id?: string;
-  /** The improvement a promoted unit gains, and that a unit already promoted has. `Veteran` by default. */
-  Improvement?: typeof UnitImprovement;
+  /** The promotion a promoted unit gains, and that a unit already promoted has. `Veteran` by default. */
+  Improvement?: typeof Promotion;
   /** Whether a unit can ever be promoted: by default, any but a single-use unit (`SingleUse`). */
   canPromote?: (unit: Unit) => boolean;
   /**
@@ -61,7 +61,9 @@ export declare const isBattle: (
 ) => boolean;
 /**
  * A `Defeated` rule that may promote the winner of a battle, with the chance `PromotionChance` gives or, with no
- *  answer, `strengthChance`. A promoted unit gains `Improvement` and `Promoted` is processed. A destroyed winner, one
+ *  answer, `strengthChance`. A promoted unit is granted `Improvement` through core-unit-promotion's `grantPromotion`,
+ *  for the cause `battle`, so a `GrantPromotion` rule can grant something else or nothing; `Promoted` is processed
+ *  only when a promotion was granted. A destroyed winner, one
  *  already promoted, and one `canPromote` refuses are left as they are, and draw no number; nor does a chance of 0 or
  *  1.
  *
