@@ -18,6 +18,10 @@ import Unit from '@civ-clone/core-unit/Unit';
 import UnitImprovementRegistry from '@civ-clone/core-unit-improvement/UnitImprovementRegistry';
 import UnitRegistry from '@civ-clone/core-unit/UnitRegistry';
 import Veteran from '@civ-clone/base-unit-improvement-veteran/UnitImprovements/Veteran';
+import ExperienceAwarded from '@civ-clone/core-unit-promotion/Rules/ExperienceAwarded';
+import GrantPromotion from '@civ-clone/core-unit-promotion/Rules/GrantPromotion';
+import Promotion from '@civ-clone/core-unit-promotion/Promotion';
+import PromotionCause from '@civ-clone/core-unit-promotion/PromotionCause';
 import World from '@civ-clone/core-world/World';
 import { Yield as YieldRule } from '@civ-clone/core-unit/Rules/Yield';
 import YieldValue from '@civ-clone/core-yield/Yield';
@@ -29,6 +33,7 @@ import { unitTraits } from '@civ-clone/core-unit/Rules/UnitTraits';
 //  with a wonder the game names; never for a unit destroyed after attacking (`unit_promote_veteran`), nor one already veteran.
 
 class Expendable extends Unit {}
+class CombatI extends Promotion {}
 
 const scripted = (...values: number[]) => {
   const draws: number[] = [];
@@ -270,6 +275,116 @@ describe('veteranPromotionRules', (): void => {
     destroyed.attack(winner, true).perform();
 
     expect(destroyed.draws).to.deep.equal([]);
+  });
+
+  it('should draw no number and promote no one at a chance of 0', (): void => {
+    const { attack, draws, events, from, ruleRegistry, to, unit, veteran } =
+        setUp(),
+      attacker = unit(from, 1, 1),
+      defender = unit(to, 1, 1);
+
+    ruleRegistry.register(new PromotionChance(new Effect((): number => 0)));
+
+    attack(attacker, true).perform();
+
+    expect(draws).to.deep.equal([]);
+    expect(veteran(attacker)).to.equal(false);
+    expect(events).to.deep.equal([['destroyed', defender]]);
+  });
+
+  it('should grant through grantPromotion for a battle, drawing as before', (): void => {
+    const { attack, draws, events, from, ruleRegistry, to, unit, veteran } =
+        setUp(0.28),
+      attacker = unit(from, 3, 1),
+      defender = unit(to, 1, 1),
+      asked: [Unit, typeof Promotion, PromotionCause][] = [];
+
+    ruleRegistry.register(
+      new GrantPromotion(
+        new Effect(
+          (
+            promoted: Unit,
+            PromotionType: typeof Promotion,
+            cause: PromotionCause
+          ) => {
+            asked.push([promoted, PromotionType, cause]);
+
+            return null;
+          }
+        )
+      )
+    );
+
+    attack(attacker, true).perform();
+
+    expect(draws).to.deep.equal([0.28]);
+    expect(asked).to.deep.equal([[attacker, Veteran, 'battle']]);
+    expect(veteran(attacker)).to.equal(false);
+    // Nothing was granted, so there is no notice.
+    expect(events).to.deep.equal([['destroyed', defender]]);
+  });
+
+  it('should hand experience on, and say nothing, when a GrantPromotion rule answers { xp }', (): void => {
+    const {
+        attack,
+        draws,
+        events,
+        from,
+        ruleRegistry,
+        to,
+        unit,
+        unitImprovementRegistry,
+      } = setUp(0.28),
+      attacker = unit(from, 3, 1),
+      defender = unit(to, 1, 1),
+      awarded: unknown[][] = [];
+
+    ruleRegistry.register(
+      new GrantPromotion(new Effect(() => ({ xp: 5 }))),
+      new ExperienceAwarded(
+        new Effect((...args: unknown[]): void => {
+          awarded.push(args);
+        })
+      )
+    );
+
+    attack(attacker, true).perform();
+
+    expect(draws).to.deep.equal([0.28]);
+    expect(unitImprovementRegistry.getByUnit(attacker)).to.deep.equal([]);
+    expect(awarded).to.deep.equal([[attacker, 5, 'battle', Veteran, null]]);
+    expect(events).to.deep.equal([['destroyed', defender]]);
+  });
+
+  it('should say a unit was promoted when a GrantPromotion rule grants another promotion', (): void => {
+    const {
+        attack,
+        events,
+        from,
+        ruleRegistry,
+        to,
+        unit,
+        unitImprovementRegistry,
+        veteran,
+      } = setUp(0.28),
+      attacker = unit(from, 3, 1),
+      defender = unit(to, 1, 1),
+      action = attack(attacker, true);
+
+    ruleRegistry.register(new GrantPromotion(new Effect(() => CombatI)));
+
+    action.perform();
+
+    expect(veteran(attacker)).to.equal(false);
+    expect(
+      unitImprovementRegistry
+        .getByUnit(attacker)
+        .map((improvement) => improvement.constructor)
+    ).to.deep.equal([CombatI]);
+    expect(events).to.deep.equal([
+      ['promoted', attacker, defender, action],
+      ['destroyed', defender],
+    ]);
   });
 
   it('should ignore a defeat that was not a battle', (): void => {
