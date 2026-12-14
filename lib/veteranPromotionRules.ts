@@ -102,9 +102,9 @@ export const isBattle = (loser: Unit, winner: Unit, action?: Action) =>
  * A `Defeated` rule that may promote the winner of a battle, with the chance `PromotionChance` gives or, with no
  *  answer, `strengthChance`. A promoted unit is granted `Improvement` through core-unit-promotion's `grantPromotion`,
  *  for the cause `battle`, so a `GrantPromotion` rule can grant something else or nothing; `Promoted` is processed
- *  only when a promotion was granted. A destroyed winner, one
- *  already promoted, and one `canPromote` refuses are left as they are, and draw no number; nor does a chance of 0 or
- *  1.
+ *  only when a promotion was granted. A destroyed winner, one already promoted, and one `canPromote` refuses are left
+ *  as they are, and draw no number; nor does a chance of 0 or 1. "Already promoted" means having `Improvement`: a
+ *  `GrantPromotion` rule that grants another class in its place is responsible for not granting it twice.
  *
  * It has `High` priority, so that it reads both units' strengths before a game's own `Defeated` rules destroy the
  *  loser (and take its improvements). A game whose destroying rule is `High` too registers this one first.
@@ -165,7 +165,9 @@ export const veteranPromotionRules = (
           unitImprovementRegistry,
         });
 
-        if (granted instanceof Promotion) {
+        // Anything but `null` or `{ xp }` is the promotion granted. Read from the answer's shape, not `instanceof`, so
+        //  a second copy of core-unit-promotion can't silence the notice.
+        if (granted !== null && !('xp' in granted)) {
           ruleRegistry.process(Promoted, winner, loser, action);
         }
       })

@@ -9,13 +9,15 @@ Deep-import the modules; there is no index.
 
 - `lib/veteranPromotionRules`:
   - `veteranPromotionRules({ ruleRegistry, unitImprovementRegistry, randomNumberGenerator }, { strengthScale, id?,
-    Improvement?, canPromote?, strengths? }): Defeated[]`, one `Defeated` rule. When a unit wins a battle (`action` is one side's
-    attack on the other), it is granted `Improvement` (a `Promotion`: `Veteran` by default) with the chance below,
+    Improvement?, canPromote?, strengths? }): Defeated[]`, one `Defeated` rule. When a unit wins a battle (`action` is
+    one side's attack on the other), it is granted `Improvement` (a `Promotion`: `Veteran` by default) with the chance below,
     through core-unit-promotion's `grantPromotion(winner, Improvement, 'battle')`, and `Promoted` is processed. A
     `GrantPromotion` rule can answer with another promotion, experience or nothing; `Promoted` is processed only when
     a promotion was granted.
-  - Left alone, with no number drawn: a destroyed winner, one that already has `Improvement` (`hasPromotion`), and one `canPromote`
-    refuses (by default, a unit with the `SingleUse` trait). A chance of 0 or 1 draws nothing either.
+  - Left alone, with no number drawn: a destroyed winner, one that already has `Improvement` (`hasPromotion`), and one
+    `canPromote` refuses (by default, a unit with the `SingleUse` trait). A chance of 0 or 1 draws nothing either. Only
+    `Improvement` counts as already promoted: a `GrantPromotion` rule that grants another class in its place is
+    responsible for not granting it twice.
   - The chance is the first `PromotionChance` answer that isn't `undefined`; with none, `strengthChance` (below). The
     strengths are `strengths(attacker, defender, action)`,
     by default `attackStrengths`: core-unit's `strength`, the attack times `min(1, moves)`, as base-unit-action-attack
